@@ -16,6 +16,10 @@ resource "azurerm_bastion_host" "bastion_host" {
   resource_group_name = var.resource_group_name
   sku                 = var.sku
 
+  # Native client support (az network bastion ssh and tunnel) and IP-based connection: Basic supports neither
+  tunneling_enabled  = var.sku != "Basic"
+  ip_connect_enabled = var.sku != "Basic"
+
   ip_configuration {
     name                 = "ipconfig"
     subnet_id            = var.subnet_id

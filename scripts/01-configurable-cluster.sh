@@ -117,6 +117,7 @@ ENABLE_FILE_CSI_DRIVER=${ENABLE_FILE_CSI_DRIVER:-}
 ENABLE_DISK_CSI_DRIVER=${ENABLE_DISK_CSI_DRIVER:-}
 CREATE_VNET=${CREATE_VNET:-}
 CREATE_BASTION=${CREATE_BASTION:-}
+BASTION_SKU=${BASTION_SKU:-}
 CREATE_USER_NODE_POOL=${CREATE_USER_NODE_POOL:-}
 USER_NODE_COUNT=${USER_NODE_COUNT:-}
 USE_AVAILABILITY_ZONES=${USE_AVAILABILITY_ZONES:-}
@@ -391,6 +392,12 @@ ask_questions() {
 		forbid_child CREATE_BASTION CREATE_VNET bool
 		CREATE_BASTION=false
 	fi
+	if [[ $CREATE_BASTION == true ]]; then
+		# Standard and Premium connect to the nodes with the native client (az network bastion ssh) and by IP address
+		ask_choice BASTION_SKU "Azure Bastion SKU (basic, standard or premium)" standard basic standard premium
+	else
+		forbid_child BASTION_SKU CREATE_BASTION
+	fi
 
 	ask_bool CREATE_USER_NODE_POOL "Add a user-mode node pool?" true
 	if [[ $CREATE_USER_NODE_POOL == true ]]; then
@@ -496,7 +503,7 @@ print_resources() {
 		echo "  - Virtual network [$virtual_network_name] with the subnets $subnets"
 	fi
 	if [[ $CREATE_BASTION == true ]]; then
-		echo "  - Bastion host [$bastion_host_name] and its public IP address"
+		echo "  - ${BASTION_SKU^} Bastion host [$bastion_host_name] and its public IP address"
 	fi
 	if [[ $CREATE_USER_NODE_POOL == true ]]; then
 		pools="$pools, $user_node_pool_name"
@@ -544,6 +551,7 @@ print_summary() {
 	summary_line "Azure Disk CSI driver" "$(yes_no "$ENABLE_DISK_CSI_DRIVER")"
 	summary_line "Custom virtual network" "$(yes_no "$CREATE_VNET")"
 	summary_line "Azure Bastion" "$(child_value "$CREATE_VNET" "$(yes_no "$CREATE_BASTION")")"
+	summary_line "Azure Bastion SKU" "$(child_value "$CREATE_BASTION" "${BASTION_SKU^}")"
 	summary_line "User node pool" "$(yes_no "$CREATE_USER_NODE_POOL")"
 	summary_line "User pool nodes" "$(child_value "$CREATE_USER_NODE_POOL" "$USER_NODE_COUNT")"
 	summary_line "User pool zones" "$(child_value "$CREATE_USER_NODE_POOL" "$(yes_no "$USE_AVAILABILITY_ZONES")")"
@@ -1040,14 +1048,20 @@ ensure_bastion() {
 		log "[$bastion_host_name] bastion host already exists in the [$resource_group_name] resource group"
 		return
 	fi
-	log "Creating [$bastion_host_name] bastion host in the [$resource_group_name] resource group (this takes several minutes)..."
+	# Native client support (az network bastion ssh and tunnel) and IP-based connection need Standard or Premium
+	local native_client_args=()
+	if [[ $BASTION_SKU != basic ]]; then
+		native_client_args=(--enable-tunneling true --enable-ip-connect true)
+	fi
+	log "Creating [$bastion_host_name] ${BASTION_SKU^} bastion host in the [$resource_group_name] resource group (this takes several minutes)..."
 	run az network bastion create \
 		--name "$bastion_host_name" \
 		--resource-group "$resource_group_name" \
 		--location "$location" \
 		--vnet-name "$virtual_network_name" \
 		--public-ip-address "$bastion_public_ip_name" \
-		--sku Basic \
+		--sku "${BASTION_SKU^}" \
+		"${native_client_args[@]}" \
 		--only-show-errors >/dev/null ||
 		die "Failed to create [$bastion_host_name] bastion host in the [$resource_group_name] resource group"
 	log "[$bastion_host_name] bastion host successfully created in the [$resource_group_name] resource group"

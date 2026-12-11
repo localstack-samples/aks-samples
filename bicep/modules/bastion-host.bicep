@@ -10,12 +10,13 @@ param publicIpAddressName string
 @description('Specifies the location of the Bastion host and its public IP address.')
 param location string = resourceGroup().location
 
-@description('Specifies the SKU of the Bastion host.')
+@description('Specifies the SKU of the Bastion host. Standard and Premium also turn on native client support and IP-based connection.')
 @allowed([
   'Basic'
   'Standard'
+  'Premium'
 ])
-param sku string = 'Basic'
+param sku string = 'Standard'
 
 @description('Specifies the resource id of the AzureBastionSubnet subnet.')
 param subnetId string
@@ -45,6 +46,9 @@ resource bastionHost 'Microsoft.Network/bastionHosts@2024-05-01' = {
     name: sku
   }
   properties: {
+    // Native client support (az network bastion ssh and tunnel) and IP-based connection: Basic supports neither
+    enableTunneling: sku != 'Basic'
+    enableIpConnect: sku != 'Basic'
     ipConfigurations: [
       {
         name: 'ipconfig'
