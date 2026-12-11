@@ -608,6 +608,19 @@ if [[ $? != 0 ]]; then
   fi
 else
   echo "[$bastion_host_name] bastion host already exists in the [$resource_group_name] resource group"
+  # An existing host keeps its SKU and settings: one created before Standard became the default is Basic
+  if [[ $bastion_sku_lowercase != basic ]]; then
+    bastion_tunneling=$(az network bastion show \
+      --name $bastion_host_name \
+      --resource-group $resource_group_name \
+      --query enableTunneling \
+      --output tsv \
+      --only-show-errors | tr -d '\r')
+    if [[ $bastion_tunneling != true ]]; then
+      echo "WARNING: the [$bastion_host_name] bastion host has no native client support, so az network bastion ssh cannot reach the nodes through it." \
+      "Run: az network bastion update --name $bastion_host_name --resource-group $resource_group_name --sku name=$bastion_sku --enable-tunneling true --enable-ip-connect true"
+    fi
+  fi
 fi
 
 # Enable the Microsoft.Storage service endpoint on the node subnets.

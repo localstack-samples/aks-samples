@@ -1046,6 +1046,21 @@ ensure_bastion() {
 	log "Checking if [$bastion_host_name] bastion host actually exists in the [$resource_group_name] resource group..."
 	if exists az network bastion show --name "$bastion_host_name" --resource-group "$resource_group_name" --only-show-errors; then
 		log "[$bastion_host_name] bastion host already exists in the [$resource_group_name] resource group"
+		# An existing host keeps its SKU and settings: one created before Standard became the default is Basic
+		if [[ $BASTION_SKU != basic ]]; then
+			local tunneling
+			tunneling=$(query "true" az network bastion show \
+				--name "$bastion_host_name" \
+				--resource-group "$resource_group_name" \
+				--query enableTunneling \
+				--output tsv \
+				--only-show-errors | tr -d '\r') || tunneling=""
+			if [[ $tunneling != true ]]; then
+				log "WARNING: the [$bastion_host_name] bastion host has no native client support, so az network bastion ssh" \
+					"cannot reach the nodes through it. Run: az network bastion update --name $bastion_host_name" \
+					"--resource-group $resource_group_name --sku name=${BASTION_SKU^} --enable-tunneling true --enable-ip-connect true"
+			fi
+		fi
 		return
 	fi
 	# Native client support (az network bastion ssh and tunnel) and IP-based connection need Standard or Premium
