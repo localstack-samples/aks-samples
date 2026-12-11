@@ -76,6 +76,14 @@ param aadAdminGroupObjectIds array = [
 @description('Specifies the SKU of the container registry.')
 param acrSku string = 'Basic'
 
+@description('Specifies the SKU of the Bastion host. Standard and Premium support the native client (az network bastion ssh and tunnel) and IP-based connection, which connecting to the nodes needs.')
+@allowed([
+  'Basic'
+  'Standard'
+  'Premium'
+])
+param bastionSku string = 'Standard'
+
 @description('Specifies the pricing tier of the Log Analytics workspace.')
 param logAnalyticsSku string = 'PerGB2018'
 
@@ -170,6 +178,7 @@ module bastionHost 'modules/bastion-host.bicep' = {
     name: bastionHostName
     publicIpAddressName: bastionPublicIpName
     location: location
+    sku: bastionSku
     subnetId: virtualNetwork.outputs.bastionSubnetId
     workspaceId: logAnalytics.outputs.id
     diagnosticSettingsName: diagnosticSettingsName

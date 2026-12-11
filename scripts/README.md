@@ -40,7 +40,7 @@ With a system-assigned identity, Azure creates the cluster identity (item 6) tog
    - *AzureBastionSubnet* (`10.242.2.0/24`): The Bastion host.
 
    The two node subnets have the `Microsoft.Storage` [service endpoint](https://learn.microsoft.com/azure/virtual-network/virtual-network-service-endpoints-overview), so that in NFS mode the storage account of [web-app-file-storage](../samples/web-app-file-storage/) can accept traffic from the nodes only.
-5. [Azure Bastion](https://learn.microsoft.com/azure/bastion/bastion-overview) `<prefix>-bastion-<suffix>` (Basic SKU), with the Standard static [public IP address](https://learn.microsoft.com/azure/virtual-network/ip-services/public-ip-addresses) `<prefix>-bastion-ip-<suffix>`: Reaches the nodes over SSH from the Azure portal, without exposing them to the internet. On Azure, creating it takes several minutes.
+5. [Azure Bastion](https://learn.microsoft.com/azure/bastion/bastion-overview) `<prefix>-bastion-<suffix>` (Standard SKU by default, with native client support and IP-based connection), with the Standard static [public IP address](https://learn.microsoft.com/azure/virtual-network/ip-services/public-ip-addresses) `<prefix>-bastion-ip-<suffix>`: Reaches the nodes over SSH from the Azure portal and from the Azure CLI (`az network bastion ssh`, see [Connect to a node through Bastion](#connect-to-a-node-through-bastion)), without exposing them to the internet. On Azure, creating it takes several minutes.
 6. [User-assigned managed identity](https://learn.microsoft.com/entra/identity/managed-identities-azure-resources/overview) `<prefix>-aks-identity-<suffix>`: The [cluster identity](https://learn.microsoft.com/azure/aks/use-managed-identity), which the control plane uses to manage the cluster's Azure resources. It is created before the cluster and assigned to it. It holds [Network Contributor](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/networking#network-contributor) on the virtual network and on *SystemSubnet*, which a cluster in a custom virtual network needs, and [Contributor](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/privileged#contributor) on the node resource group, which AKS grants.
 7. [Azure Container Registry](https://learn.microsoft.com/azure/container-registry/container-registry-intro) `<prefix>acr<suffix>` (Basic SKU, admin user enabled): Stores the container images of the samples. It is [attached to the cluster](https://learn.microsoft.com/azure/aks/cluster-container-registry-integration): the kubelet identity (item 10) holds the [AcrPull](https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/containers#acrpull) role on it, so the nodes pull the images without credentials.
 8. [Azure Kubernetes Service (AKS) cluster](https://learn.microsoft.com/azure/aks/what-is-aks) `<prefix>-aks-<suffix>`, on the newest generally available Kubernetes version of the region:
@@ -73,6 +73,7 @@ Each question is skipped when its variable is set. Yes/no variables accept `true
 | `ENABLE_DISK_CSI_DRIVER` | `true` | The Azure Disk CSI driver and its `managed-csi*` storage classes. `false` passes `--disable-disk-driver`. |
 | `CREATE_VNET` | `true` | The `local-vnet-test` virtual network with `SystemSubnet`, plus `UserSubnet` when there is a user node pool, the Microsoft.Storage service endpoint on the node subnets (only with the Azure Files CSI driver, whose NFS volumes need it), and the Network Contributor role for the cluster identity. Without it, AKS creates and manages the virtual network. |
 | `CREATE_BASTION` | `true` | Asked only with the custom virtual network: `AzureBastionSubnet`, a public IP address and the `local-bastion-test` host. |
+| `BASTION_SKU` | `standard` | Asked only with the Bastion host: `basic`, `standard` or `premium`. Standard and Premium turn on native client support and IP-based connection, which [connecting to a node](#connect-to-a-node-through-bastion) needs. |
 | `CREATE_USER_NODE_POOL` | `true` | The `user` node pool. |
 | `USER_NODE_COUNT` | `1` | Asked only with the user node pool: its number of nodes. |
 | `USE_AVAILABILITY_ZONES` | `true` | Asked only with the user node pool: spreads it across availability zones 1, 2 and 3. |
@@ -145,6 +146,32 @@ az monitor diagnostic-settings list \
 ```
 
 [tests/test-diagnostic-settings.sh](../tests/test-diagnostic-settings.sh) checks that every resource of the cluster has its `default` diagnostic setting.
+
+## Connect to a node through Bastion
+
+The nodes have no public IP address. As [Connect to AKS cluster nodes for maintenance or troubleshooting](https://learn.microsoft.com/azure/aks/node-access) describes, the Bastion host in the cluster's virtual network reaches them over SSH. With the Standard or Premium SKU (Standard by default: `BASTION_SKU` in the scripts, `bastionSku` in [Bicep](../bicep/), `bastion_sku` in [Terraform](../terraform/)), the Azure CLI's native client connects to a node by its scale set instance id, as the cluster's admin user `azureuser`, with the private key of the `~/.ssh/id_rsa.pub` key the scripts gave the cluster. It needs the `bastion` and `ssh` extensions of the Azure CLI.
+
+```bash
+az extension add --name bastion --upgrade
+az extension add --name ssh --upgrade
+
+node_resource_group=$(az aks show --name local-aks-test --resource-group local-rg \
+  --query nodeResourceGroup --output tsv)
+scale_set_name=$(az vmss list --resource-group "$node_resource_group" \
+  --query "[?contains(name, 'system')].name | [0]" --output tsv)
+instance_id=$(az vmss list-instances --resource-group "$node_resource_group" --name "$scale_set_name" \
+  --query "[0].id" --output tsv)
+
+az network bastion ssh \
+  --name local-bastion-test \
+  --resource-group local-rg \
+  --target-resource-id "$instance_id" \
+  --auth-type ssh-key \
+  --username azureuser \
+  --ssh-key ~/.ssh/id_rsa
+```
+
+To connect by the node's private IP address instead, pass `--target-ip-address` with the node's `INTERNAL-IP` from `kubectl get nodes -o wide`. `az network bastion tunnel` opens a local port to the node's SSH port, for `ssh -p <port> azureuser@127.0.0.1`.
 
 ## Add-on installers
 

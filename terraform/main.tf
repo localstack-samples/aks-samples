@@ -85,6 +85,7 @@ module "bastion_host" {
 
   name                       = local.bastion_host_name
   public_ip_name             = local.bastion_public_ip_name
+  sku                        = var.bastion_sku
   location                   = var.location
   resource_group_name        = azurerm_resource_group.resource_group.name
   subnet_id                  = module.virtual_network.bastion_subnet_id

@@ -111,6 +111,11 @@ bastion_subnet_name="AzureBastionSubnet"
 bastion_subnet_prefix="10.242.2.0/24"
 bastion_public_ip_name="$prefix-bastion-ip-$suffix"
 bastion_host_name="$prefix-bastion-$suffix"
+# Standard and Premium support the native client (az network bastion ssh and tunnel) and IP-based connection, which
+# connecting to the nodes needs; Basic supports neither
+bastion_sku="${BASTION_SKU:-Standard}"
+# Lowercased with tr: macOS ships Bash 3.2, which has no ${var,,}
+bastion_sku_lowercase=$(printf '%s' "$bastion_sku" | tr '[:upper:]' '[:lower:]')
 
 # AKS variables
 pod_cidr="192.168.0.0/16"
@@ -582,13 +587,18 @@ if [[ $? != 0 ]]; then
 
 	# The bastion host is deployed into the [$bastion_subnet_name] subnet created above: Azure looks the
 	# subnet up by that exact name, so it is never passed explicitly. This step takes several minutes.
+	bastion_native_client_args=()
+	if [[ $bastion_sku_lowercase != basic ]]; then
+		bastion_native_client_args=(--enable-tunneling true --enable-ip-connect true)
+	fi
 	az network bastion create \
 		--name $bastion_host_name \
 		--resource-group $resource_group_name \
 		--location $location \
 		--vnet-name $virtual_network_name \
 		--public-ip-address $bastion_public_ip_name \
-		--sku Basic \
+		--sku "$bastion_sku" \
+		${bastion_native_client_args[@]+"${bastion_native_client_args[@]}"} \
 		--only-show-errors 1>/dev/null
 
 	if [[ $? == 0 ]]; then
@@ -599,6 +609,19 @@ if [[ $? != 0 ]]; then
 	fi
 else
 	echo "[$bastion_host_name] bastion host already exists in the [$resource_group_name] resource group"
+	# An existing host keeps its SKU and settings: one created before Standard became the default is Basic
+	if [[ $bastion_sku_lowercase != basic ]]; then
+		bastion_tunneling=$(az network bastion show \
+			--name $bastion_host_name \
+			--resource-group $resource_group_name \
+			--query enableTunneling \
+			--output tsv \
+			--only-show-errors | tr -d '\r')
+		if [[ $bastion_tunneling != true ]]; then
+			echo "WARNING: the [$bastion_host_name] bastion host has no native client support, so az network bastion ssh cannot reach the nodes through it." \
+			"Run: az network bastion update --name $bastion_host_name --resource-group $resource_group_name --sku name=$bastion_sku --enable-tunneling true --enable-ip-connect true"
+		fi
+	fi
 fi
 
 # Enable the Microsoft.Storage service endpoint on the node subnets.

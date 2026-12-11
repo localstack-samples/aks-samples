@@ -19,9 +19,14 @@ variable "resource_group_name" {
 }
 
 variable "sku" {
-  description = "Specifies the SKU of the Bastion host."
+  description = "Specifies the SKU of the Bastion host. Standard and Premium also turn on native client support and IP-based connection."
   type        = string
-  default     = "Basic"
+  default     = "Standard"
+
+  validation {
+    condition     = contains(["Basic", "Standard", "Premium"], var.sku)
+    error_message = "The SKU of the Bastion host must be Basic, Standard or Premium."
+  }
 }
 
 variable "subnet_id" {

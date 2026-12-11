@@ -116,6 +116,12 @@ variable "acr_sku" {
   default     = "Basic"
 }
 
+variable "bastion_sku" {
+  description = "Specifies the SKU of the Bastion host. Standard and Premium support the native client (az network bastion ssh and tunnel) and IP-based connection, which connecting to the nodes needs."
+  type        = string
+  default     = "Standard"
+}
+
 variable "log_analytics_sku" {
   description = "Specifies the pricing tier of the Log Analytics workspace."
   type        = string
