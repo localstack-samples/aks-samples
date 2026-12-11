@@ -149,7 +149,7 @@ az monitor diagnostic-settings list \
 
 ## Connect to a node through Bastion
 
-The nodes have no public IP address. As [Connect to AKS cluster nodes for maintenance or troubleshooting](https://learn.microsoft.com/azure/aks/node-access) describes, the Bastion host in the cluster's virtual network reaches them over SSH. With the Standard or Premium SKU (`BASTION_SKU`, Standard by default), the Azure CLI's native client connects to a node by its scale set instance id, as the cluster's admin user `azureuser`, with the private key of the `~/.ssh/id_rsa.pub` key the scripts gave the cluster. It needs the `bastion` and `ssh` extensions of the Azure CLI.
+The nodes have no public IP address. As [Connect to AKS cluster nodes for maintenance or troubleshooting](https://learn.microsoft.com/azure/aks/node-access) describes, the Bastion host in the cluster's virtual network reaches them over SSH. With the Standard or Premium SKU (Standard by default: `BASTION_SKU` in the scripts, `bastionSku` in [Bicep](../bicep/), `bastion_sku` in [Terraform](../terraform/)), the Azure CLI's native client connects to a node by its scale set instance id, as the cluster's admin user `azureuser`, with the private key of the `~/.ssh/id_rsa.pub` key the scripts gave the cluster. It needs the `bastion` and `ssh` extensions of the Azure CLI.
 
 ```bash
 az extension add --name bastion --upgrade
