@@ -1061,7 +1061,7 @@ ensure_bastion() {
 		--vnet-name "$virtual_network_name" \
 		--public-ip-address "$bastion_public_ip_name" \
 		--sku "${BASTION_SKU^}" \
-		"${native_client_args[@]}" \
+		${native_client_args[@]+"${native_client_args[@]}"} \
 		--only-show-errors >/dev/null ||
 		die "Failed to create [$bastion_host_name] bastion host in the [$resource_group_name] resource group"
 	log "[$bastion_host_name] bastion host successfully created in the [$resource_group_name] resource group"

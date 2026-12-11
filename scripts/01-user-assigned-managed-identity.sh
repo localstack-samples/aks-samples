@@ -114,6 +114,8 @@ bastion_host_name="$prefix-bastion-$suffix"
 # Standard and Premium support the native client (az network bastion ssh and tunnel) and IP-based connection, which
 # connecting to the nodes needs; Basic supports neither
 bastion_sku="${BASTION_SKU:-Standard}"
+# Lowercased with tr: macOS ships Bash 3.2, which has no ${var,,}
+bastion_sku_lowercase=$(printf '%s' "$bastion_sku" | tr '[:upper:]' '[:lower:]')
 
 # AKS variables
 pod_cidr="192.168.0.0/16"
@@ -586,7 +588,7 @@ if [[ $? != 0 ]]; then
 	# The bastion host is deployed into the [$bastion_subnet_name] subnet created above: Azure looks the
 	# subnet up by that exact name, so it is never passed explicitly. This step takes several minutes.
 	bastion_native_client_args=()
-	if [[ ${bastion_sku,,} != basic ]]; then
+	if [[ $bastion_sku_lowercase != basic ]]; then
 		bastion_native_client_args=(--enable-tunneling true --enable-ip-connect true)
 	fi
 	az network bastion create \
@@ -596,7 +598,7 @@ if [[ $? != 0 ]]; then
 		--vnet-name $virtual_network_name \
 		--public-ip-address $bastion_public_ip_name \
 		--sku "$bastion_sku" \
-		"${bastion_native_client_args[@]}" \
+		${bastion_native_client_args[@]+"${bastion_native_client_args[@]}"} \
 		--only-show-errors 1>/dev/null
 
 	if [[ $? == 0 ]]; then
