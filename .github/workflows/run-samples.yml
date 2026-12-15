@@ -160,6 +160,13 @@ jobs:
       SAMPLE: ${{ matrix.sample }}
       LANGUAGE: ${{ matrix.language }}
       PROVISIONING: ${{ matrix.provisioning }}
+      # The AWS and the Azure emulator ship in one image, localstack/localstack, whose dev tag is rebuilt from the
+      # emulator's main branch, so CI tests every sample against the latest emulator changes. lstk treats any
+      # localstack/localstack image as the AWS emulator and starts and intercepts the Azure emulator only from a
+      # localstack/localstack-azure image, so the jobs retag it as EMULATOR_IMAGE. The tag does not exist on Docker
+      # Hub, which lets lstk use the local image instead of pulling over it.
+      SOURCE_IMAGE: localstack/localstack:dev
+      EMULATOR_IMAGE: localstack/localstack-azure:unified-dev
 
     steps:
       - name: Check out repo
@@ -357,7 +364,15 @@ jobs:
           # the run's own read-only token, as the localstack-azure-samples CI does
           LOCALSTACK_GITHUB_API_TOKEN: ${{ github.token }}
         run: |
-          lstk start --type azure --non-interactive
+          for attempt in 1 2 3; do
+            docker pull "$SOURCE_IMAGE" && break
+            [ "$attempt" -eq 3 ] && { echo "::error::docker pull $SOURCE_IMAGE failed after 3 attempts"; exit 1; }
+            echo "docker pull attempt $attempt failed; retrying in 15s..."
+            sleep 15
+          done
+          docker tag "$SOURCE_IMAGE" "$EMULATOR_IMAGE"
+          docker image inspect "$EMULATOR_IMAGE" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep '^LOCALSTACK_BUILD_'
+          lstk start --type azure --image "$EMULATOR_IMAGE" --non-interactive
           lstk az start-interception
 
       - name: Start the LocalStack for Azure emulator in WSL 2
@@ -367,19 +382,27 @@ jobs:
         # route the Azure CLI to it.
         if: matrix.os == 'windows'
         env:
-          IMAGE: localstack/localstack-azure:latest
           LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
           # The emulator looks up the k3d release behind each AKS cluster on api.github.com, as on Linux
           GITHUB_API_TOKEN: ${{ github.token }}
         run: |
-          docker pull "$IMAGE"
+          # The same image as on Linux, under the same name: `lstk az start-interception` attaches only to an emulator
+          # started from a localstack/localstack-azure image
+          for attempt in 1 2 3; do
+            docker pull "$SOURCE_IMAGE" && break
+            [ "$attempt" -eq 3 ] && { echo "::error::docker pull $SOURCE_IMAGE failed after 3 attempts"; exit 1; }
+            echo "docker pull attempt $attempt failed; retrying in 15s..."
+            sleep 15
+          done
+          docker tag "$SOURCE_IMAGE" "$EMULATOR_IMAGE"
+          docker image inspect "$EMULATOR_IMAGE" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep '^LOCALSTACK_BUILD_'
           docker run --detach --name localstack-azure \
             --publish 127.0.0.1:4566:4566 --publish 127.0.0.1:443:443 \
             --publish 127.0.0.1:4510-4559:4510-4559 \
             --volume /var/run/docker.sock:/var/run/docker.sock \
             --volume /var/lib/localstack-azure:/var/lib/localstack \
             --env LOCALSTACK_AUTH_TOKEN --env GITHUB_API_TOKEN --env MSSQL_ACCEPT_EULA=Y \
-            "$IMAGE"
+            "$EMULATOR_IMAGE"
           ready=0
           for _ in $(seq 1 200); do
             if curl --silent --fail --max-time 5 http://127.0.0.1:4566/_localstack/health > /dev/null; then
