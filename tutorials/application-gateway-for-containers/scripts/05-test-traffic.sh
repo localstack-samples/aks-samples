@@ -49,15 +49,14 @@ emulated_frontend_address() {
 # Sends a request until it answers the expected status or the timeout passes, and prints the last
 # status. curl arguments follow the expected status.
 wait_for_status() {
-  local expected=$1 status="" elapsed=0
+  local expected=$1 status="" deadline=$((SECONDS + TRAFFIC_TIMEOUT_SECONDS))
   shift
   while true; do
     status=$(curl --silent --insecure --max-time 10 --output "$(null_device)" --write-out '%{http_code}' "$@" 2>/dev/null)
-    if [[ "$status" == "$expected" || $elapsed -ge $TRAFFIC_TIMEOUT_SECONDS ]]; then
+    if [[ "$status" == "$expected" || $SECONDS -ge $deadline ]]; then
       break
     fi
     sleep $SLEEP
-    elapsed=$((elapsed + SLEEP))
   done
   echo "$status"
 }
