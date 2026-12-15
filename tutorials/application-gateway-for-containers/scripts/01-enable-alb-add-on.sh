@@ -21,10 +21,11 @@ else
 fi
 
 # On real Azure the add-on needs two preview features of the Microsoft.ContainerService resource
-# provider. The emulator has no feature registration and serves the preview API versions directly,
-# so the step is skipped there.
+# provider, and Application Gateway for Containers needs the resource providers in RESOURCE_PROVIDERS.
+# The emulator has no feature registration and serves the preview API versions directly, so both
+# steps are skipped there.
 if is_emulator; then
-  echo "Skipping the preview feature registration: the Azure CLI targets the LocalStack emulator"
+  echo "Skipping the preview feature and resource provider registration: the Azure CLI targets the LocalStack emulator"
 else
   for aks_feature in "${AKS_FEATURES[@]}"; do
     registration_state=$(az feature show \
@@ -69,6 +70,11 @@ else
     echo
     echo "Refreshing the registration of the [Microsoft.ContainerService] resource provider..."
     az provider register --namespace Microsoft.ContainerService --only-show-errors 1>/dev/null
+
+    if [[ $? != 0 ]]; then
+      echo "Failed to refresh the registration of the [Microsoft.ContainerService] resource provider"
+      exit 1
+    fi
   done
 
   # Application Gateway for Containers needs these resource providers on the subscription
@@ -85,15 +91,32 @@ else
     echo "Registering the [$resource_provider] resource provider..."
     az provider register \
       --namespace "$resource_provider" \
-      --wait \
       --only-show-errors 1>/dev/null
 
-    if [[ $? == 0 ]]; then
-      echo "The [$resource_provider] resource provider was successfully registered"
-    else
+    if [[ $? != 0 ]]; then
       echo "Failed to register the [$resource_provider] resource provider"
       exit 1
     fi
+
+    echo -n "Waiting for the [$resource_provider] resource provider registration..."
+    elapsed=0
+    while [[ "$registration_state" != "Registered" ]]; do
+      if [[ $elapsed -ge $TIMEOUT_SECONDS ]]; then
+        echo
+        echo "The [$resource_provider] resource provider was not registered within $TIMEOUT_SECONDS seconds (state: [$registration_state])"
+        exit 1
+      fi
+      echo -n "."
+      sleep $SLEEP
+      elapsed=$((elapsed + SLEEP))
+      registration_state=$(az provider show \
+        --namespace "$resource_provider" \
+        --query registrationState \
+        --output tsv \
+        --only-show-errors 2>/dev/null)
+    done
+    echo
+    echo "The [$resource_provider] resource provider was successfully registered"
   done
 fi
 
