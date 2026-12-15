@@ -78,6 +78,8 @@ if [[ -n $CUSTOM_RULE ]]; then
   echo "The [$WAF_CUSTOM_RULE_NAME] custom rule already exists in the [$WAF_POLICY_NAME] WAF policy"
 else
   echo "Adding the [$WAF_CUSTOM_RULE_NAME] custom rule, which blocks requests with the [$WAF_CUSTOM_RULE_HEADER: $WAF_CUSTOM_RULE_VALUE] header..."
+  # Azure refuses a custom rule without a match condition, so the rule and its condition are
+  # created in one call
   az network application-gateway waf-policy custom-rule create \
     --policy-name $WAF_POLICY_NAME \
     --resource-group $AKS_RESOURCE_GROUP_NAME \
@@ -85,26 +87,13 @@ else
     --priority 10 \
     --rule-type MatchRule \
     --action Block \
-    --only-show-errors 1>/dev/null
-
-  if [[ $? != 0 ]]; then
-    echo "Failed to create the [$WAF_CUSTOM_RULE_NAME] custom rule"
-    exit 1
-  fi
-
-  az network application-gateway waf-policy custom-rule match-condition add \
-    --policy-name $WAF_POLICY_NAME \
-    --resource-group $AKS_RESOURCE_GROUP_NAME \
-    --name $WAF_CUSTOM_RULE_NAME \
-    --match-variables "RequestHeaders.$WAF_CUSTOM_RULE_HEADER" \
-    --operator Equal \
-    --values $WAF_CUSTOM_RULE_VALUE \
+    --match-conditions "[{variables:[{variable-name:RequestHeaders,selector:$WAF_CUSTOM_RULE_HEADER}],operator:Equal,values:[$WAF_CUSTOM_RULE_VALUE]}]" \
     --only-show-errors 1>/dev/null
 
   if [[ $? == 0 ]]; then
     echo "The [$WAF_CUSTOM_RULE_NAME] custom rule was successfully added"
   else
-    echo "Failed to add the match condition of the [$WAF_CUSTOM_RULE_NAME] custom rule"
+    echo "Failed to create the [$WAF_CUSTOM_RULE_NAME] custom rule"
     exit 1
   fi
 fi

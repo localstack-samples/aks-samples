@@ -126,6 +126,22 @@ fi
 # Optionally disable the add-on, which deletes the ALB Controller and its identity and keeps its
 # custom resource definitions and GatewayClass
 if [[ "$1" == "--disable-alb-add-on" ]]; then
+  # On an Azure CNI Overlay cluster, the ALB Controller leaves an OverlayExtensionConfig named
+  # alb-overlay-extension-config-<hash> in kube-system, and AKS refuses to disable the add-on
+  # while it exists
+  OVERLAY_RESOURCE=$(kubectl api-resources --output name 2>/dev/null | grep '^overlayextensionconfigs\.')
+  if [[ -n $OVERLAY_RESOURCE ]]; then
+    for OVERLAY_CONFIG in $(kubectl get $OVERLAY_RESOURCE -n kube-system --output name 2>/dev/null | grep '/alb-overlay-extension-config-'); do
+      echo "Deleting the [$OVERLAY_CONFIG] overlay extension configuration of the ALB Controller..."
+      kubectl delete $OVERLAY_CONFIG -n kube-system --wait=true 1>/dev/null
+
+      if [[ $? != 0 ]]; then
+        echo "Failed to delete the [$OVERLAY_CONFIG] overlay extension configuration"
+        exit 1
+      fi
+    done
+  fi
+
   echo "Disabling the ALB Controller add-on on the [$AKS_NAME] AKS cluster..."
   az aks update \
     --name $AKS_NAME \

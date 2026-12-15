@@ -209,13 +209,14 @@ if [[ $? != 0 ]]; then
 fi
 
 # Wait for the Application Gateway for Containers to be deployed, then for the Gateway to be
-# programmed on its frontend
+# programmed on its frontend. While the deployment runs, the Deployment condition is already
+# True with the InProgress reason; it is done when the reason turns to Ready.
 echo -n "Waiting for the ALB Controller to deploy the [$APPLICATION_LOAD_BALANCER_NAME] Application Gateway for Containers..."
 ELAPSED=0
 while true; do
   DEPLOYED=$(kubectl get applicationloadbalancer $APPLICATION_LOAD_BALANCER_NAME -n $NAMESPACE \
-    -o jsonpath='{.status.conditions[?(@.type=="Deployment")].status}' 2>/dev/null)
-  if [[ "$DEPLOYED" == "True" ]]; then
+    -o jsonpath='{.status.conditions[?(@.type=="Deployment")].reason}' 2>/dev/null)
+  if [[ "$DEPLOYED" == "Ready" ]]; then
     echo
     break
   fi

@@ -56,8 +56,8 @@ WAF_CUSTOM_RULE_VALUE="yes"
 WEB_APPLICATION_FIREWALL_POLICY_NAME="waf-echoserver"
 
 # Readiness polling. On Azure the ALB Controller takes about four minutes to be ready, and a new
-# Application Gateway for Containers about seven.
-TIMEOUT_SECONDS=900
+# Application Gateway for Containers between 7 and 30 minutes.
+TIMEOUT_SECONDS=2400
 SLEEP=10
 
 # Whether the Azure CLI targets the LocalStack emulator rather than real Azure: the emulator answers
