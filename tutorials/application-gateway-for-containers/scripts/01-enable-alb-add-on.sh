@@ -49,9 +49,16 @@ else
     fi
 
     echo -n "Waiting for the [$aks_feature] feature registration..."
+    elapsed=0
     while [[ "$registration_state" != "Registered" ]]; do
+      if [[ $elapsed -ge $TIMEOUT_SECONDS ]]; then
+        echo
+        echo "The [$aks_feature] feature was not registered within $TIMEOUT_SECONDS seconds (state: [$registration_state])"
+        exit 1
+      fi
       echo -n "."
       sleep $SLEEP
+      elapsed=$((elapsed + SLEEP))
       registration_state=$(az feature show \
         --name "$aks_feature" \
         --namespace Microsoft.ContainerService \
@@ -152,6 +159,13 @@ az aks get-credentials \
   --resource-group $AKS_RESOURCE_GROUP_NAME \
   --overwrite-existing \
   --only-show-errors
+
+if [[ $? == 0 ]]; then
+  echo "The credentials of the [$AKS_NAME] AKS cluster were successfully merged into kubeconfig"
+else
+  echo "Failed to merge the credentials of the [$AKS_NAME] AKS cluster into kubeconfig"
+  exit 1
+fi
 
 # The ALB Controller installs its custom resource definitions and the GatewayClass once it is
 # running, a few minutes after the update
