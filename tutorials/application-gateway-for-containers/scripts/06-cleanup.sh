@@ -70,6 +70,10 @@ if [[ -n $WAF_POLICY_ID ]]; then
       --assignee $ALB_IDENTITY_PRINCIPAL_ID \
       --scope $WAF_POLICY_ID \
       --only-show-errors 1>/dev/null
+
+    if [[ $? != 0 ]]; then
+      echo "Failed to delete the role assignments of the [$ALB_IDENTITY_NAME] managed identity on the [$WAF_POLICY_NAME] WAF policy"
+    fi
   fi
 
   echo "Deleting the [$WAF_POLICY_NAME] WAF policy..."
@@ -104,6 +108,10 @@ if [[ -n $ALB_SUBNET_ID ]]; then
       --assignee $ALB_IDENTITY_PRINCIPAL_ID \
       --scope $ALB_SUBNET_ID \
       --only-show-errors 1>/dev/null
+
+    if [[ $? != 0 ]]; then
+      echo "Failed to delete the role assignments of the [$ALB_IDENTITY_NAME] managed identity on the [$ALB_SUBNET_NAME] subnet"
+    fi
   fi
 
   echo "Deleting the [$ALB_SUBNET_NAME] subnet..."

@@ -51,6 +51,11 @@ if [[ -n $RESULT ]]; then
 else
   echo "Creating the [$NAMESPACE] namespace..."
   kubectl create namespace $NAMESPACE
+
+  if [[ $? != 0 ]]; then
+    echo "Failed to create the [$NAMESPACE] namespace"
+    exit 1
+  fi
 fi
 
 # Create the TLS secret of the HTTPS listener from a self-signed certificate, if it does not exist
