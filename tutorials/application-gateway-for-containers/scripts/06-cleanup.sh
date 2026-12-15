@@ -65,14 +65,22 @@ WAF_POLICY_ID=$(az network application-gateway waf-policy show \
 
 if [[ -n $WAF_POLICY_ID ]]; then
   if [[ -n $ALB_IDENTITY_PRINCIPAL_ID ]]; then
-    echo "Deleting the role assignments of the [$ALB_IDENTITY_NAME] managed identity on the [$WAF_POLICY_NAME] WAF policy..."
-    az role assignment delete \
+    ROLE_ASSIGNMENT_IDS=$(az role assignment list \
       --assignee $ALB_IDENTITY_PRINCIPAL_ID \
       --scope $WAF_POLICY_ID \
-      --only-show-errors 1>/dev/null
+      --query '[].id' \
+      --output tsv \
+      --only-show-errors 2>/dev/null)
 
-    if [[ $? != 0 ]]; then
-      echo "Failed to delete the role assignments of the [$ALB_IDENTITY_NAME] managed identity on the [$WAF_POLICY_NAME] WAF policy"
+    if [[ -n $ROLE_ASSIGNMENT_IDS ]]; then
+      echo "Deleting the role assignments of the [$ALB_IDENTITY_NAME] managed identity on the [$WAF_POLICY_NAME] WAF policy..."
+      az role assignment delete \
+        --ids $ROLE_ASSIGNMENT_IDS \
+        --only-show-errors 1>/dev/null
+
+      if [[ $? != 0 ]]; then
+        echo "Failed to delete the role assignments of the [$ALB_IDENTITY_NAME] managed identity on the [$WAF_POLICY_NAME] WAF policy"
+      fi
     fi
   fi
 
@@ -103,14 +111,22 @@ ALB_SUBNET_ID=$(az network vnet subnet show \
 
 if [[ -n $ALB_SUBNET_ID ]]; then
   if [[ -n $ALB_IDENTITY_PRINCIPAL_ID ]]; then
-    echo "Deleting the role assignments of the [$ALB_IDENTITY_NAME] managed identity on the [$ALB_SUBNET_NAME] subnet..."
-    az role assignment delete \
+    ROLE_ASSIGNMENT_IDS=$(az role assignment list \
       --assignee $ALB_IDENTITY_PRINCIPAL_ID \
       --scope $ALB_SUBNET_ID \
-      --only-show-errors 1>/dev/null
+      --query '[].id' \
+      --output tsv \
+      --only-show-errors 2>/dev/null)
 
-    if [[ $? != 0 ]]; then
-      echo "Failed to delete the role assignments of the [$ALB_IDENTITY_NAME] managed identity on the [$ALB_SUBNET_NAME] subnet"
+    if [[ -n $ROLE_ASSIGNMENT_IDS ]]; then
+      echo "Deleting the role assignments of the [$ALB_IDENTITY_NAME] managed identity on the [$ALB_SUBNET_NAME] subnet..."
+      az role assignment delete \
+        --ids $ROLE_ASSIGNMENT_IDS \
+        --only-show-errors 1>/dev/null
+
+      if [[ $? != 0 ]]; then
+        echo "Failed to delete the role assignments of the [$ALB_IDENTITY_NAME] managed identity on the [$ALB_SUBNET_NAME] subnet"
+      fi
     fi
   fi
 
