@@ -114,7 +114,13 @@ ALB_IDENTITY_PRINCIPAL_ID=$(az identity show \
   --resource-group "$NODE_RESOURCE_GROUP" \
   --query principalId \
   --output tsv \
-  --only-show-errors)
+  --only-show-errors 2>/dev/null)
+
+if [[ -z $ALB_IDENTITY_PRINCIPAL_ID ]]; then
+  echo "Could not find the [$ALB_IDENTITY_NAME] managed identity of the ALB Controller add-on"
+  echo "Run ./01-enable-alb-add-on.sh first"
+  exit 1
+fi
 
 ROLE_ASSIGNMENT_ID=$(az role assignment list \
   --assignee $ALB_IDENTITY_PRINCIPAL_ID \
