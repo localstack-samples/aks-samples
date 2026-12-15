@@ -53,7 +53,7 @@ wait_for_status() {
   shift
   while true; do
     status=$(curl --silent --insecure --max-time 10 --output "$(null_device)" --write-out '%{http_code}' "$@" 2>/dev/null)
-    if [[ "$status" == "$expected" || $elapsed -ge $TIMEOUT_SECONDS ]]; then
+    if [[ "$status" == "$expected" || $elapsed -ge $TRAFFIC_TIMEOUT_SECONDS ]]; then
       break
     fi
     sleep $SLEEP
@@ -85,9 +85,9 @@ while [[ -z $FRONTEND_ADDRESS ]]; do
   if [[ -n $FRONTEND_ADDRESS ]]; then
     break
   fi
-  if [[ $ELAPSED -ge $TIMEOUT_SECONDS ]]; then
+  if [[ $ELAPSED -ge $TRAFFIC_TIMEOUT_SECONDS ]]; then
     echo
-    echo "The [$GATEWAY_FQDN] frontend did not resolve within $TIMEOUT_SECONDS seconds"
+    echo "The [$GATEWAY_FQDN] frontend did not resolve within $TRAFFIC_TIMEOUT_SECONDS seconds"
     exit 1
   fi
   echo -n "."

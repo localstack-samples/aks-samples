@@ -64,6 +64,10 @@ WEB_APPLICATION_FIREWALL_POLICY_NAME="waf-echoserver"
 TIMEOUT_SECONDS=2400
 SLEEP=10
 
+# How long each traffic check retries: on Azure the frontend's DNS name and the WAF policy take
+# effect within a minute of being programmed, and a frontend that never answers fails sooner
+TRAFFIC_TIMEOUT_SECONDS=600
+
 # Whether the Azure CLI targets the LocalStack emulator rather than real Azure: the emulator answers
 # the Resource Manager endpoint on localhost.
 is_emulator() {
