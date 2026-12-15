@@ -63,6 +63,31 @@ else
     echo "Refreshing the registration of the [Microsoft.ContainerService] resource provider..."
     az provider register --namespace Microsoft.ContainerService --only-show-errors 1>/dev/null
   done
+
+  # Application Gateway for Containers needs these resource providers on the subscription
+  for resource_provider in "${RESOURCE_PROVIDERS[@]}"; do
+    registration_state=$(az provider show \
+      --namespace "$resource_provider" \
+      --query registrationState \
+      --output tsv \
+      --only-show-errors 2>/dev/null)
+    if [[ "$registration_state" == "Registered" ]]; then
+      echo "The [$resource_provider] resource provider is already registered"
+      continue
+    fi
+    echo "Registering the [$resource_provider] resource provider..."
+    az provider register \
+      --namespace "$resource_provider" \
+      --wait \
+      --only-show-errors 1>/dev/null
+
+    if [[ $? == 0 ]]; then
+      echo "The [$resource_provider] resource provider was successfully registered"
+    else
+      echo "Failed to register the [$resource_provider] resource provider"
+      exit 1
+    fi
+  done
 fi
 
 # Make sure the AKS cluster exists (it is created by 01-user-assigned-managed-identity.sh)

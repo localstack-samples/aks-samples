@@ -30,6 +30,10 @@ ALB_IDENTITY_NAME="applicationloadbalancer-${AKS_NAME}"
 # The preview features the add-on needs on real Azure (the emulator has no feature registration)
 AKS_FEATURES=("ManagedGatewayAPIPreview" "ApplicationLoadBalancerPreview")
 
+# The resource providers Application Gateway for Containers needs on real Azure, besides
+# Microsoft.ContainerService, which the preview feature registration refreshes
+RESOURCE_PROVIDERS=("Microsoft.Network" "Microsoft.NetworkFunction" "Microsoft.ServiceNetworking")
+
 # The GatewayClass the add-on installs
 GATEWAY_CLASS_NAME="azure-alb-external"
 
