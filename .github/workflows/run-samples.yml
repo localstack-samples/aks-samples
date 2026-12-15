@@ -322,7 +322,9 @@ jobs:
           echo "/opt/mssql-tools18/bin" >> "$GITHUB_PATH"
 
       - name: Install sqlcmd on Windows
-        # The Windows runner image does not ship sqlcmd either: the Go sqlcmd release, pinned with its SHA-256
+        # The Windows runner image does not ship sqlcmd either: the Go sqlcmd release, pinned with its SHA-256. The
+        # Git Bash of the windows-2025-vs2026 runner image 20261207.335.1 no longer ships unzip ("unzip: command not
+        # found"), so the archive is unpacked with the unzip of the runner image's MSYS2
         if: matrix.os == 'windows' && matrix.sample == 'web-app-sql-database'
         env:
           SQLCMD_VERSION: v1.10.0
@@ -331,7 +333,8 @@ jobs:
           curl --silent --show-error --fail --location --retry 3 --output "$RUNNER_TEMP/sqlcmd.zip" \
             "https://github.com/microsoft/go-sqlcmd/releases/download/${SQLCMD_VERSION}/sqlcmd-windows-amd64.zip"
           echo "${SQLCMD_SHA256}  $RUNNER_TEMP/sqlcmd.zip" | sha256sum --check
-          unzip -o -q -j "$RUNNER_TEMP/sqlcmd.zip" sqlcmd.exe -d "$RUNNER_TEMP/bin"
+          /c/msys64/usr/bin/bash.exe -lc 'pacman -Sy --noconfirm --needed unzip'
+          /c/msys64/usr/bin/unzip.exe -o -q -j "$RUNNER_TEMP/sqlcmd.zip" sqlcmd.exe -d "$RUNNER_TEMP/bin"
           sqlcmd --version
 
       - name: Install mongosh
